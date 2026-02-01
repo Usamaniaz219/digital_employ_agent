@@ -1,0 +1,28 @@
+# Autonomous Document Processing Agent
+# Requirements for deployment
+
+# Core dependency - YAML parsing for Obsidian frontmatter
+PyYAML>=6.0
+
+# All other dependencies are Python standard library:
+# - argparse (CLI)
+# - concurrent.futures (timeout execution)
+# - dataclasses (data structures)
+# - datetime (timestamps)
+# - enum (enumerations)
+# - functools (decorators)
+# - hashlib (file hashing)
+# - json (JSON handling)
+# - logging (logging)
+# - os (file operations)
+# - pathlib (path handling)
+# - re (regex)
+# - shutil (file operations)
+# - signal (signal handling)
+# - sqlite3 (database)
+# - sys (system)
+# - threading (concurrency)
+# - time (timing)
+# - traceback (error handling)
+# - typing (type hints)
+# - uuid (unique IDs)
