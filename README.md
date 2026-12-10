@@ -16,7 +16,7 @@ rule engine, so every action can be traced to the rule that triggered it.
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[watched/ folder] -->|poll + rate limit| B[(SQLite event queue)]
     B --> C[Agent loop]
     C --> D[Task decomposition]
