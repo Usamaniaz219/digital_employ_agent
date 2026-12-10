@@ -1,3 +1,5 @@
+import sys
+
 import pytest
 
 from mcp_tools import FileEditor
@@ -16,7 +18,13 @@ def test_create_and_read_inside_vault(editor):
     assert "héllo ✓" in str(read.data)
 
 
-@pytest.mark.parametrize("bad", ["../outside.md", "notes/../../outside.md", r"..\outside.md"])
+TRAVERSALS = ["../outside.md", "notes/../../outside.md"]
+if sys.platform == "win32":
+    # On Linux/macOS a backslash is an ordinary filename character.
+    TRAVERSALS.append(r"..\outside.md")
+
+
+@pytest.mark.parametrize("bad", TRAVERSALS)
 def test_traversal_is_rejected(editor, tmp_path, bad):
     result = editor.execute(operation="create", path=bad, content="x")
     assert not result.ok
