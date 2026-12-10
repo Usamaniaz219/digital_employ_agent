@@ -23,6 +23,7 @@ Commands:
 import argparse
 import json
 import os
+import re
 import signal
 import sys
 import time
@@ -599,47 +600,35 @@ def cmd_approve(args):
         )
         return 0
     
-    if args.approve_id:
-        # Approve specific request
-        pending_file = approval_dir / "pending" / f"{args.approve_id}.md"
+    if args.approve_id or args.reject_id:
+        # Record the decision in the pending file's frontmatter. The running
+        # agent polls pending/, resolves the request and moves the file to
+        # approved/ or rejected/; moving it here would hide the answer from
+        # the agent and the request would time out.
+        request_id = args.approve_id or args.reject_id
+        pending_file = approval_dir / "pending" / f"{request_id}.md"
         if not pending_file.exists():
-            print_error(f"Request not found: {args.approve_id}")
+            print_error(f"Request not found: {request_id}")
             return 1
-        
+
         import yaml
         content = pending_file.read_text(encoding="utf-8")
-        content = content.replace("approved: null", "approved: true")
-        content = content.replace("approved: false", "approved: true")
-        
-        # Move to approved
-        approved_dir = approval_dir / "approved"
-        approved_dir.mkdir(parents=True, exist_ok=True)
-        (approved_dir / pending_file.name).write_text(content, encoding="utf-8")
-        pending_file.unlink()
-        
-        print_success(f"Approved: {args.approve_id}")
-        return 0
-    
-    if args.reject_id:
-        # Reject specific request
-        pending_file = approval_dir / "pending" / f"{args.reject_id}.md"
-        if not pending_file.exists():
-            print_error(f"Request not found: {args.reject_id}")
+        match = re.match(r"^---\s*\n(.*?)\n---(.*)$", content, re.DOTALL)
+        if not match:
+            print_error(f"Not a valid approval request: {pending_file}")
             return 1
-        
-        content = pending_file.read_text(encoding="utf-8")
-        content = content.replace("approved: null", "approved: false")
-        content = content.replace("approved: true", "approved: false")
-        
-        # Move to rejected
-        rejected_dir = approval_dir / "rejected"
-        rejected_dir.mkdir(parents=True, exist_ok=True)
-        (rejected_dir / pending_file.name).write_text(content, encoding="utf-8")
-        pending_file.unlink()
-        
-        print_success(f"Rejected: {args.reject_id}")
+        frontmatter = yaml.safe_load(match.group(1)) or {}
+        frontmatter["approved"] = bool(args.approve_id)
+        frontmatter["approved_by"] = "cli"
+        if args.reject_id:
+            frontmatter["rejection_reason"] = "Rejected via CLI"
+        yaml_str = yaml.dump(frontmatter, default_flow_style=False, allow_unicode=True)
+        pending_file.write_text(f"---\n{yaml_str}---{match.group(2)}", encoding="utf-8")
+
+        verb = "Approved" if args.approve_id else "Rejected"
+        print_success(f"{verb}: {request_id} (the agent will apply it on its next check)")
         return 0
-    
+
     # Default: show list
     args.list = True
     return cmd_approve(args)

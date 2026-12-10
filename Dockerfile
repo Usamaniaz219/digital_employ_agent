@@ -21,7 +21,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy application code
 COPY *.py ./
-COPY README.md QUICKSTART.md ./
+COPY README.md ./
 
 # Create directories
 RUN mkdir -p watched agent_vault
