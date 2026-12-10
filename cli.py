@@ -28,7 +28,6 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
 import shutil
 
 
@@ -149,7 +148,7 @@ def load_config() -> dict:
     """Load configuration from file or return defaults."""
     if CONFIG_FILE.exists():
         try:
-            with open(CONFIG_FILE) as f:
+            with open(CONFIG_FILE, encoding="utf-8") as f:
                 config = json.load(f)
                 return {**DEFAULT_CONFIG, **config}
         except Exception:
@@ -159,7 +158,7 @@ def load_config() -> dict:
 
 def save_config(config: dict):
     """Save configuration to file."""
-    with open(CONFIG_FILE, 'w') as f:
+    with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
         json.dump(config, f, indent=2)
 
 
@@ -239,7 +238,9 @@ def cmd_start(args):
             policy=policy,
             approval_timeout=config["approval_timeout"]
         )
-        processor = TaskDecompositionProcessor(file_editor, config["vault_path"])
+        processor = TaskDecompositionProcessor(
+            file_editor, config["vault_path"], task_engine=task_executor
+        )
     else:
         processor = TaskDecompositionProcessor(file_editor, config["vault_path"])
     
@@ -249,7 +250,7 @@ def cmd_start(args):
     
     # Write PID file
     pid_file = Path(".agent.pid")
-    pid_file.write_text(str(os.getpid()))
+    pid_file.write_text(str(os.getpid()), encoding="utf-8")
     
     # Signal handler for graceful shutdown
     running = True
@@ -265,7 +266,7 @@ def cmd_start(args):
     print_info("Starting services...")
     watcher.start()
     executor.start()
-    agent_thread = agent.run_async()
+    agent.run_async()
     
     print_success("Agent is running")
     print()
@@ -290,7 +291,7 @@ def cmd_start(args):
                         timestamp=evt["timestamp"]
                     ))
                     queue.ack(evt["id"])
-            except Exception as e:
+            except Exception:
                 pass
             time.sleep(1.0)
     
@@ -330,7 +331,7 @@ def cmd_stop(args):
         return 1
     
     try:
-        pid = int(pid_file.read_text().strip())
+        pid = int(pid_file.read_text(encoding="utf-8").strip())
         os.kill(pid, signal.SIGTERM)
         print_success(f"Sent stop signal to agent (PID: {pid})")
         
@@ -367,7 +368,7 @@ def cmd_status(args):
     pid_file = Path(".agent.pid")
     if pid_file.exists():
         try:
-            pid = int(pid_file.read_text().strip())
+            pid = int(pid_file.read_text(encoding="utf-8").strip())
             os.kill(pid, 0)
             print_success(f"Agent is {Colors.GREEN}RUNNING{Colors.RESET} (PID: {pid})")
         except OSError:
@@ -382,7 +383,7 @@ def cmd_status(args):
     if status_file.exists():
         print_info("Dashboard metrics:")
         
-        content = status_file.read_text()
+        content = status_file.read_text(encoding="utf-8")
         # Parse metrics from markdown table
         import re
         metrics_match = re.search(r'\| Metric \| Value \|.*?\n(.*?)\n---', content, re.DOTALL)
@@ -450,7 +451,7 @@ def cmd_process(args):
     print()
     
     # Read file
-    content = filepath.read_text()
+    content = filepath.read_text(encoding="utf-8")
     print_info(f"Size: {len(content)} bytes, {len(content.split())} words")
     
     # Import and process
@@ -581,7 +582,7 @@ def cmd_approve(args):
         rows = []
         for f in pending:
             import yaml
-            content = f.read_text()
+            content = f.read_text(encoding="utf-8")
             match = __import__('re').match(r'^---\s*\n(.*?)\n---', content, __import__('re').DOTALL)
             if match:
                 fm = yaml.safe_load(match.group(1)) or {}
@@ -606,14 +607,14 @@ def cmd_approve(args):
             return 1
         
         import yaml
-        content = pending_file.read_text()
+        content = pending_file.read_text(encoding="utf-8")
         content = content.replace("approved: null", "approved: true")
         content = content.replace("approved: false", "approved: true")
         
         # Move to approved
         approved_dir = approval_dir / "approved"
         approved_dir.mkdir(parents=True, exist_ok=True)
-        (approved_dir / pending_file.name).write_text(content)
+        (approved_dir / pending_file.name).write_text(content, encoding="utf-8")
         pending_file.unlink()
         
         print_success(f"Approved: {args.approve_id}")
@@ -626,14 +627,14 @@ def cmd_approve(args):
             print_error(f"Request not found: {args.reject_id}")
             return 1
         
-        content = pending_file.read_text()
+        content = pending_file.read_text(encoding="utf-8")
         content = content.replace("approved: null", "approved: false")
         content = content.replace("approved: true", "approved: false")
         
         # Move to rejected
         rejected_dir = approval_dir / "rejected"
         rejected_dir.mkdir(parents=True, exist_ok=True)
-        (rejected_dir / pending_file.name).write_text(content)
+        (rejected_dir / pending_file.name).write_text(content, encoding="utf-8")
         pending_file.unlink()
         
         print_success(f"Rejected: {args.reject_id}")
@@ -685,7 +686,7 @@ def cmd_logs(args):
     
     print_header(f"Log: {log_file.name}")
     
-    content = log_file.read_text()
+    content = log_file.read_text(encoding="utf-8")
     
     if args.tail:
         # Show last N lines
@@ -737,11 +738,10 @@ def cmd_errors(args):
         archive_dir = errors_dir / "archive"
         archive_dir.mkdir(parents=True, exist_ok=True)
         
-        import yaml
-        content = error_file.read_text()
+        content = error_file.read_text(encoding="utf-8")
         content = content.replace("acknowledged: false", f"acknowledged: true\nacknowledged_at: {utcnow().isoformat()}")
         
-        (archive_dir / error_file.name).write_text(content)
+        (archive_dir / error_file.name).write_text(content, encoding="utf-8")
         error_file.unlink()
         
         print_success(f"Acknowledged: {args.ack}")
@@ -757,7 +757,7 @@ def cmd_errors(args):
             print_error(f"Error not found: {args.show}")
             return 1
         
-        print(error_file.read_text())
+        print(error_file.read_text(encoding="utf-8"))
         return 0
     
     return 0
@@ -971,4 +971,6 @@ Examples:
 
 
 if __name__ == "__main__":
+    import sys
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())

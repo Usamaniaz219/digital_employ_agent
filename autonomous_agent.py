@@ -88,7 +88,7 @@ tags: [agent, log, autonomous]
 ---
 
 """
-            self.log_path.write_text(header)
+            self.log_path.write_text(header, encoding="utf-8")
 
     def emit(self, record: logging.LogRecord):
         """Format and write log entry as markdown."""
@@ -107,7 +107,7 @@ tags: [agent, log, autonomous]
             entry += f"```\n{record.getMessage()}\n```\n"
             entry += "\n---\n"
 
-            with open(self.log_path, 'a') as f:
+            with open(self.log_path, 'a', encoding='utf-8') as f:
                 f.write(entry)
         except Exception:
             self.handleError(record)
@@ -157,6 +157,8 @@ class StateManager:
     def __init__(self, db_path: str = ":memory:"):
         self.db_path = db_path
         self._local = threading.local()
+        self._all_conns: list[sqlite3.Connection] = []
+        self._conns_lock = threading.Lock()
         self._init_schema()
 
     @property
@@ -164,6 +166,8 @@ class StateManager:
         """Thread-local database connection."""
         if not hasattr(self._local, 'conn') or self._local.conn is None:
             self._local.conn = sqlite3.connect(self.db_path, check_same_thread=False)
+            with self._conns_lock:
+                self._all_conns.append(self._local.conn)
             self._local.conn.row_factory = sqlite3.Row
         return self._local.conn
 
@@ -252,9 +256,15 @@ class StateManager:
         return {r['key']: json.loads(r['value']) for r in cursor.fetchall()}
 
     def close(self):
-        if hasattr(self._local, 'conn') and self._local.conn:
-            self._local.conn.close()
-            self._local.conn = None
+        """Close every thread's connection, not just the caller's."""
+        with self._conns_lock:
+            for conn in self._all_conns:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+            self._all_conns.clear()
+        self._local.conn = None
 
 
 class EventProcessor(ABC):
@@ -549,6 +559,8 @@ class AutonomousAgent:
 
 # Example usage and demonstration
 if __name__ == "__main__":
+    import sys
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     import uuid
 
     # Create agent

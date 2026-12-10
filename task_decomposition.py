@@ -7,10 +7,9 @@ Implements goal-oriented task breakdown with rule-based reasoning.
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from enum import Enum, auto
+from enum import Enum
 from pathlib import Path
 from typing import Any, Callable
-import json
 
 
 def utcnow() -> datetime:
@@ -420,7 +419,7 @@ class ReasoningEngine:
             try:
                 if condition(context):
                     return action, rule_id, reason
-            except Exception as e:
+            except Exception:
                 continue  # Skip broken rules
         
         # Should never reach here if fallback rule exists
@@ -943,8 +942,11 @@ class TaskDecompositionProcessor(EventProcessor):
     Event processor that uses task decomposition for document processing.
     """
 
-    def __init__(self, file_editor, vault_path: str = "agent_vault"):
-        self.task_engine = DocumentProcessingTask(file_editor, vault_path)
+    def __init__(self, file_editor, vault_path: str = "agent_vault", task_engine=None):
+        # task_engine can be any object with create_task() and execute_task(),
+        # e.g. approval_workflow.ApprovalAwareTaskExecutor to add a human
+        # approval gate before actions run.
+        self.task_engine = task_engine or DocumentProcessingTask(file_editor, vault_path)
         self.processed_tasks: list[Task] = []
 
     def can_process(self, event: Event) -> bool:
@@ -988,6 +990,8 @@ class TaskDecompositionProcessor(EventProcessor):
 # =============================================================================
 
 if __name__ == "__main__":
+    import sys
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     print("=" * 60)
     print("Task Decomposition Demo")
     print("=" * 60)
@@ -1109,7 +1113,7 @@ Contact: research@example.com
     
     # Create watched directory and file for verification step
     Path("watched").mkdir(exist_ok=True)
-    Path(meeting_doc["path"]).write_text(meeting_doc["content_sample"])
+    Path(meeting_doc["path"]).write_text(meeting_doc["content_sample"], encoding="utf-8")
     
     task = task_engine.create_task(meeting_doc)
     print(f"Created task: {task.task_id}")
@@ -1140,8 +1144,8 @@ Contact: research@example.com
         full_path = vault_path / output_path
         if full_path.exists():
             print(f"\n--- Generated Output ({output_path}) ---")
-            print(full_path.read_text()[:1000])
-            if len(full_path.read_text()) > 1000:
+            print(full_path.read_text(encoding="utf-8")[:1000])
+            if len(full_path.read_text(encoding="utf-8")) > 1000:
                 print("...")
     
     # Cleanup

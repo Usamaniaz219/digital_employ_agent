@@ -5,9 +5,7 @@ Provides structured memory storage with markdown files, YAML frontmatter,
 keyword search, and context retrieval.
 """
 
-import os
 import re
-import shutil
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
@@ -174,7 +172,7 @@ class ObsidianVault:
         # Basic Obsidian settings
         app_json = obsidian_dir / "app.json"
         if not app_json.exists():
-            app_json.write_text('{"alwaysUpdateLinks": true}')
+            app_json.write_text('{"alwaysUpdateLinks": true}', encoding="utf-8")
 
     # =========================================================================
     # Core Write Operations
@@ -395,7 +393,7 @@ class ObsidianVault:
         content = f"# {title}\n\n"
         content += f"{description}\n\n"
         content += "## Goals\n\n"
-        for i, goal in enumerate(goals, 1):
+        for goal in goals:
             content += f"- [ ] {goal}\n"
         
         content += "\n## Progress Log\n\n"
@@ -912,6 +910,8 @@ def get_recent_context(vault: ObsidianVault, num_tasks: int = 5) -> dict[str, An
 # =============================================================================
 
 if __name__ == "__main__":
+    import sys
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     import tempfile
     
     # Create a temporary vault for demonstration

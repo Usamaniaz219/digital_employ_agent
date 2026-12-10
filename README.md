@@ -1,5 +1,9 @@
 # 🤖 Autonomous Document Processing Agent
 
+[![CI](https://github.com/Usamaniaz219/digital_employ_agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Usamaniaz219/digital_employ_agent/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 A fully autonomous agent system that monitors directories for documents, processes them intelligently, and organizes results in an Obsidian-compatible vault with human-in-the-loop approval workflows.
 
 ## 📋 Table of Contents
@@ -123,20 +127,31 @@ python cli.py process document.txt
 ### Setup
 
 ```bash
-# Clone or navigate to project
-cd /workspace/project
+git clone https://github.com/Usamaniaz219/digital_employ_agent.git
+cd digital_employ_agent
 
-# Install dependencies
-pip install pyyaml
+# The only third-party dependency is PyYAML
+pip install -r requirements.txt
 
 # Verify installation
 python cli.py --version
 ```
 
+### Running the tests
+
+```bash
+pip install pytest
+pytest
+```
+
+The tests cover the vault path guard, execution timeouts, database cleanup and the approval gate
+(a document is only processed after its approval file is set to `approved: true`). CI runs them,
+plus the end-to-end demo, on Linux and Windows with Python 3.10 and 3.12.
+
 ### Project Files
 
 ```
-/workspace/project/
+digital_employ_agent/
 ├── cli.py                  # Command-line interface
 ├── autonomous_agent.py     # Core agent event loop
 ├── filesystem_watcher.py   # Directory monitoring
@@ -146,6 +161,7 @@ python cli.py --version
 ├── approval_workflow.py   # Human approval system
 ├── safety_layers.py       # Validation, timeout, retry
 ├── demo_e2e.py            # End-to-end demonstration
+├── tests/                 # pytest suite
 └── README.md              # This file
 ```
 
@@ -1152,7 +1168,7 @@ MIT License - See LICENSE file for details.
 1. Fork the repository
 2. Create a feature branch
 3. Make your changes
-4. Run the demo to verify
+4. Run `pytest` and the demo to verify
 5. Submit a pull request
 
 ---

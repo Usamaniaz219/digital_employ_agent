@@ -13,12 +13,10 @@ All steps are logged with timestamps.
 """
 
 import shutil
-import threading
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
 import re
 
 
@@ -322,7 +320,7 @@ class DemoOrchestrator:
         from filesystem_watcher import FileSystemWatcher, SQLiteEventQueue
         from mcp_tools import FileEditor
         from safety_layers import SafeExecutor
-        from autonomous_agent import AutonomousAgent, Event
+        from autonomous_agent import AutonomousAgent
 
         # Initialize components
         self.queue = SQLiteEventQueue(str(self.base_path / "events.db"))
@@ -395,11 +393,11 @@ Remember to check email daily!
 """
 
         todo_file = self.watched_dir / "todo.txt"
-        todo_file.write_text(todo_content)
+        todo_file.write_text(todo_content, encoding="utf-8")
 
         log(f"📄 Created: {todo_file}")
         log(f"   Size: {todo_file.stat().st_size} bytes", 1)
-        log(f"   Content preview:", 1)
+        log("   Content preview:", 1)
         for line in todo_content.split('\n')[:5]:
             log(f"   | {line}", 2)
         log("   | ...", 2)
@@ -415,7 +413,6 @@ Remember to check email daily!
 
     def run_demo(self, auto_approve: bool = True):
         """Run the complete demo flow."""
-        from autonomous_agent import Event
         from approval_workflow import ApprovalManager, ApprovalPolicy, ApprovalStatus
 
         log("=" * 50)
@@ -446,7 +443,7 @@ Remember to check email daily!
 
         if events:
             event = events[0]
-            log(f"✓ Event detected!")
+            log("✓ Event detected!")
             log(f"   ID: {event['id']}", 1)
             log(f"   Type: {event['type']}", 1)
             log(f"   Source: {event['source']}", 1)
@@ -459,7 +456,7 @@ Remember to check email daily!
 
         # Step 4: Extract todo items
         log("STEP 4: Extracting todo items...")
-        content = todo_file.read_text()
+        content = todo_file.read_text(encoding="utf-8")
         items = TodoExtractor.extract(content)
         log(f"✓ Extracted {len(items)} items:")
         
@@ -496,28 +493,30 @@ Remember to check email daily!
             if auto_approve:
                 log("   (Auto-approving for demo...)", 1)
                 # Create and immediately approve
-                approval_mgr._create_approval_file(ApprovalRequest(
+                request = ApprovalRequest(
                     request_id=request_id,
                     action_type="process_todo",
                     description=f"Process {len(items)} todo items from todo.txt",
                     context={"items": len(items), "categories": list(by_category.keys())},
                     urgency=ApprovalUrgency.NORMAL,
                     timeout_seconds=self.approval_timeout
-                ))
+                )
+                approval_mgr._create_approval_file(request)
 
-                # Auto-approve by updating the file
-                import yaml
-                content = approval_file.read_text()
-                content = content.replace("approved: null", "approved: true")
-                content = content.replace("approved:", "approved: true\napproved_by: auto-demo\noriginal_approved:")
-                approval_file.write_text(content)
+                # Auto-approve through the manager so the request is
+                # resolved and moved to approval/approved/ like a human approval
+                request.status = ApprovalStatus.APPROVED
+                request.approved_by = "auto-demo"
+                request.resolved_at = utcnow().isoformat()
+                approval_mgr._move_approval_file(request, approval_mgr.approved_dir)
+                approval_file = approval_mgr.approved_dir / f"{request_id}.md"
 
                 log("   ✓ Auto-approved", 1)
                 self._log_step("Approval Requested", "✅", "Auto-approved")
             else:
-                log(f"   ⏳ Waiting for manual approval...", 1)
+                log("   ⏳ Waiting for manual approval...", 1)
                 log(f"   Edit: {approval_file}", 1)
-                log(f"   Set 'approved: true' in frontmatter", 1)
+                log("   Set 'approved: true' in frontmatter", 1)
                 # Would wait here for real approval
                 self._log_step("Approval Requested", "⏳", "Waiting...")
         else:
@@ -540,7 +539,7 @@ Remember to check email daily!
 
         # Write to processed folder
         output_file = self.processed_dir / "todo_organized.md"
-        output_file.write_text(organized_content)
+        output_file.write_text(organized_content, encoding="utf-8")
 
         log(f"✓ Created organized note: {output_file}")
         log(f"   Size: {output_file.stat().st_size} bytes", 1)
@@ -607,7 +606,7 @@ Remember to check email daily!
         log("=" * 50)
         log("")
 
-        content = output_file.read_text()
+        content = output_file.read_text(encoding="utf-8")
         print(content)
 
     def show_structure(self):
@@ -688,6 +687,8 @@ def main():
 
 
 if __name__ == "__main__":
+    import sys
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     import sys
 
     main()

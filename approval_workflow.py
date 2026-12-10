@@ -8,10 +8,9 @@ import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from enum import Enum, auto
+from enum import Enum
 from pathlib import Path
 from typing import Any, Callable
-import json
 import yaml
 import re
 
@@ -624,7 +623,7 @@ tags: [approval, log]
 
 from task_decomposition import (
     Task, SubTask, TaskStatus, ActionType, DocumentContext,
-    DocumentProcessingTask, ReasoningEngine
+    DocumentProcessingTask
 )
 
 
@@ -969,6 +968,8 @@ class ApprovalAwareTaskExecutor:
 # =============================================================================
 
 if __name__ == "__main__":
+    import sys
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     import shutil
     
     print("=" * 60)
@@ -1002,7 +1003,7 @@ Action Items:
 - CEO decision required on expansion
 
 Next steps require immediate attention.
-""")
+""", encoding="utf-8")
     
     # Create FileEditor
     from mcp_tools import FileEditor
@@ -1021,7 +1022,7 @@ Next steps require immediate attention.
     event_data = {
         "filename": "important_meeting.txt",
         "path": str(test_doc),
-        "content_sample": test_doc.read_text(),
+        "content_sample": test_doc.read_text(encoding="utf-8"),
         "size_bytes": test_doc.stat().st_size,
         "file_hash": "demo123"
     }
@@ -1031,10 +1032,10 @@ Next steps require immediate attention.
     print(f"Subtasks: {[st.name for st in task.subtasks]}")
     
     # Show pending approval file location
-    print(f"\n⏳ Approval file will be created at:")
+    print("\n⏳ Approval file will be created at:")
     print(f"   {vault_path}/approval/pending/apr-{task.task_id}.md")
-    print(f"\n   Edit frontmatter to set 'approved: true' or 'approved: false'")
-    print(f"   (Demo will timeout in 10 seconds)\n")
+    print("\n   Edit frontmatter to set 'approved: true' or 'approved: false'")
+    print("   (Demo will timeout in 10 seconds)\n")
     
     # Execute (will wait for approval or timeout)
     task = executor.execute_task(task, blocking=True)
@@ -1080,7 +1081,7 @@ Next steps require immediate attention.
     
     for action, importance in test_actions:
         row = f"{action:<15} {importance:<12.0%}"
-        for name, policy in policies:
+        for _name, policy in policies:
             needs = policy.requires_approval(action, importance)
             row += f" {'Yes':<10}" if needs else f" {'No':<10}"
         print(row)
@@ -1091,7 +1092,7 @@ Next steps require immediate attention.
     if log_dir.exists():
         for log_file in log_dir.glob("*.md"):
             print(f"\n📋 {log_file.name}:")
-            print(log_file.read_text()[:1000])
+            print(log_file.read_text(encoding="utf-8")[:1000])
     
     # Cleanup
     print("\n--- Cleanup ---")

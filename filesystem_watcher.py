@@ -9,7 +9,6 @@ import hashlib
 import sqlite3
 import threading
 import time
-from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -124,12 +123,16 @@ class SQLiteEventQueue:
     def __init__(self, db_path: str = "event_queue.db"):
         self.db_path = db_path
         self._local = threading.local()
+        self._all_conns: list[sqlite3.Connection] = []
+        self._conns_lock = threading.Lock()
         self._init_db()
 
     @property
     def _conn(self) -> sqlite3.Connection:
         if not hasattr(self._local, 'conn') or self._local.conn is None:
             self._local.conn = sqlite3.connect(self.db_path, check_same_thread=False)
+            with self._conns_lock:
+                self._all_conns.append(self._local.conn)
             self._local.conn.row_factory = sqlite3.Row
         return self._local.conn
 
@@ -215,9 +218,15 @@ class SQLiteEventQueue:
         return cursor.rowcount
 
     def close(self):
-        if hasattr(self._local, 'conn') and self._local.conn:
-            self._local.conn.close()
-            self._local.conn = None
+        """Close every thread's connection, not just the caller's."""
+        with self._conns_lock:
+            for conn in self._all_conns:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+            self._all_conns.clear()
+        self._local.conn = None
 
 
 # =============================================================================
@@ -429,7 +438,7 @@ class FileSystemWatcher:
 # =============================================================================
 
 from autonomous_agent import Event, EventProcessor, StateManager
-from mcp_tools import FileEditor, ToolResultStatus
+from mcp_tools import FileEditor
 
 
 class DocumentProcessor(EventProcessor):
@@ -602,7 +611,7 @@ def create_watching_agent(
         Tuple of (agent, watcher, queue, file_editor)
     """
     from autonomous_agent import AutonomousAgent
-    from mcp_tools import FileEditor, MCPServer, MemoryUpdateProcessor
+    from mcp_tools import FileEditor, MemoryUpdateProcessor
 
     # Create components
     queue = SQLiteEventQueue(queue_db_path)
@@ -628,7 +637,6 @@ def create_watching_agent(
     agent.register_processor(doc_processor, priority=0)
 
     # Also register memory update processor for other events
-    from mcp_tools import MemoryUpdateProcessor
     memory_processor = MemoryUpdateProcessor(file_editor)
     agent.register_processor(memory_processor, priority=1)
 
@@ -661,6 +669,8 @@ def create_watching_agent(
 # =============================================================================
 
 if __name__ == "__main__":
+    import sys
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     import shutil
 
     print("=" * 60)
@@ -689,7 +699,7 @@ if __name__ == "__main__":
     print(f"\n✓ Agent: {agent.name}")
     print(f"✓ Watching: {watch_dir.absolute()}")
     print(f"✓ Vault: {vault_path.absolute()}")
-    print(f"✓ Rate limit: 1 event/second")
+    print("✓ Rate limit: 1 event/second")
 
     # Add event callback for logging
     def on_file_event(evt: FileEvent):
@@ -731,7 +741,7 @@ Action Items:
 - Charlie to coordinate with QA team
 
 Next meeting scheduled for January 22nd.
-""")
+""", encoding="utf-8")
     print(f"  Created: {test_file1.name}")
 
     time.sleep(2)  # Wait for rate limiter
@@ -761,13 +771,13 @@ The field of machine learning continues to evolve rapidly. Key trends include:
 Conclusion:
 Organizations should focus on practical applications while maintaining
 ethical standards and regulatory compliance.
-""")
+""", encoding="utf-8")
     print(f"  Created: {test_file2.name}")
 
     time.sleep(2)  # Wait for rate limiter
 
     # Modify first file
-    with open(test_file1, "a") as f:
+    with open(test_file1, "a", encoding="utf-8") as f:
         f.write("\n\nUpdate: Demo rescheduled to January 20th.\n")
     print(f"  Modified: {test_file1.name}")
 
@@ -788,7 +798,7 @@ ethical standards and regulatory compliance.
         for note_file in summaries_dir.glob("*.md"):
             print(f"\n📝 {note_file.name}")
             print("-" * 40)
-            content = note_file.read_text()
+            content = note_file.read_text(encoding="utf-8")
             # Show first part of the note
             lines = content.split('\n')[:25]
             print('\n'.join(lines))
@@ -802,6 +812,7 @@ ethical standards and regulatory compliance.
     print("\n--- Cleanup ---")
     watcher.stop()
     agent.shutdown()
+    queue.close()
     
     shutil.rmtree(watch_dir, ignore_errors=True)
     shutil.rmtree(vault_path, ignore_errors=True)

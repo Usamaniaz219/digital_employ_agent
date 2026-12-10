@@ -5,7 +5,6 @@ Provides a mock MCP server with FileEditor tool for Obsidian note management.
 Integrates with the autonomous agent event loop.
 """
 
-import json
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -265,12 +264,12 @@ class FileEditor(MCPTool):
                 "title": "{{title}}",
                 "tags": []
             },
-            content="# {{title}}\n\n"
+            content="# {{title}}\n\n{{content}}\n"
         )
     }
 
     def __init__(self, vault_path: str | Path):
-        self.vault_path = Path(vault_path)
+        self.vault_path = Path(vault_path).resolve()
         self.vault_path.mkdir(parents=True, exist_ok=True)
         self._templates = dict(self.DEFAULT_TEMPLATES)
 
@@ -337,7 +336,15 @@ class FileEditor(MCPTool):
                 error=f"Invalid operation: {operation}. Must be 'read', 'append', or 'create'"
             )
 
-        full_path = self.vault_path / path
+        # Keep every operation inside the vault: reject absolute paths and
+        # traversal (../, ..\, drive letters) after resolving symlinks.
+        vault_root = self.vault_path
+        full_path = (vault_root / path).resolve()
+        if Path(path).is_absolute() or not full_path.is_relative_to(vault_root):
+            return ToolResult(
+                status=ToolResultStatus.ERROR,
+                error=f"Path escapes the vault: {path}"
+            )
         variables = variables or {}
 
         if op == FileEditorOperation.READ:
@@ -443,6 +450,8 @@ class FileEditor(MCPTool):
             # Add content to variables if not already there
             if "content" not in variables:
                 variables["content"] = content
+            if "title" not in variables:
+                variables["title"] = path.stem
             if "date" not in variables:
                 variables["date"] = utcnow().strftime("%Y-%m-%d")
 
@@ -612,6 +621,8 @@ def create_agent_with_file_editor(
 # =============================================================================
 
 if __name__ == "__main__":
+    import sys
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     import uuid
     import time
 
@@ -728,7 +739,7 @@ if __name__ == "__main__":
     # Read the created note
     result = file_editor.execute(operation="read", path="memory/facts/agent_learning.md")
     if result.ok:
-        print(f"\nCreated note content:")
+        print("\nCreated note content:")
         print("-" * 40)
         print(result.data['raw'])
         print("-" * 40)

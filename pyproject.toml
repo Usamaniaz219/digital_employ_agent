@@ -3,14 +3,14 @@ requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "autonomous-agent"
+name = "digital-employ-agent"
 version = "1.0.0"
 description = "Autonomous document processing agent with Obsidian integration"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
 authors = [
-    {name = "Developer", email = "dev@example.com"}
+    {name = "Usama Ahmad"}
 ]
 keywords = [
     "autonomous-agent",
@@ -20,7 +20,7 @@ keywords = [
     "task-decomposition"
 ]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 3 - Alpha",
     "Environment :: Console",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
@@ -49,13 +49,12 @@ dev = [
 agent = "cli:main"
 
 [project.urls]
-Homepage = "https://github.com/example/autonomous-agent"
-Documentation = "https://github.com/example/autonomous-agent#readme"
-Repository = "https://github.com/example/autonomous-agent"
-Issues = "https://github.com/example/autonomous-agent/issues"
+Homepage = "https://github.com/Usamaniaz219/digital_employ_agent"
+Documentation = "https://github.com/Usamaniaz219/digital_employ_agent#readme"
+Repository = "https://github.com/Usamaniaz219/digital_employ_agent"
+Issues = "https://github.com/Usamaniaz219/digital_employ_agent/issues"
 
 [tool.setuptools]
-packages = ["."]
 py-modules = [
     "cli",
     "autonomous_agent",
@@ -75,8 +74,9 @@ target-version = ['py310', 'py311', 'py312']
 [tool.ruff]
 line-length = 100
 target-version = "py310"
-select = ["E", "F", "W", "I", "N", "UP", "B", "C4"]
-ignore = ["E501"]
+
+[tool.ruff.lint]
+select = ["E9", "F", "B"]
 
 [tool.mypy]
 python_version = "3.10"

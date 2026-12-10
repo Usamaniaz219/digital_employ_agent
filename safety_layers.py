@@ -11,10 +11,10 @@ import threading
 import time
 import traceback
 from dataclasses import dataclass, field
-from datetime import datetime, timezone, timedelta
-from enum import Enum, auto
+from datetime import datetime, timezone
+from enum import Enum
 from pathlib import Path
-from typing import Any, Callable, TypeVar, Generic
+from typing import Any, Callable, TypeVar
 import re
 
 
@@ -272,14 +272,18 @@ def with_timeout(seconds: float = 30.0):
     def decorator(func: Callable[..., T]) -> Callable[..., T]:
         @functools.wraps(func)
         def wrapper(*args, **kwargs) -> T:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-                future = executor.submit(func, *args, **kwargs)
-                try:
-                    return future.result(timeout=seconds)
-                except concurrent.futures.TimeoutError:
-                    raise ExecutionTimeoutError(
-                        f"Execution timed out after {seconds} seconds"
-                    )
+            # Not a `with` block: its exit waits for the worker, which would
+            # delay the timeout until the slow call finished anyway.
+            executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+            future = executor.submit(func, *args, **kwargs)
+            try:
+                return future.result(timeout=seconds)
+            except concurrent.futures.TimeoutError as e:
+                raise ExecutionTimeoutError(
+                    f"Execution timed out after {seconds} seconds"
+                ) from e
+            finally:
+                executor.shutdown(wait=False, cancel_futures=True)
         return wrapper
     return decorator
 
@@ -311,11 +315,11 @@ class TimeoutExecutor:
         
         try:
             return future.result(timeout=timeout)
-        except concurrent.futures.TimeoutError:
+        except concurrent.futures.TimeoutError as e:
             future.cancel()
             raise ExecutionTimeoutError(
                 f"Execution timed out after {timeout} seconds"
-            )
+            ) from e
 
     def shutdown(self):
         """Shutdown the executor."""
@@ -619,7 +623,6 @@ acknowledged_by: "your name"
 
     def _log_error(self, record: ErrorRecord) -> None:
         """Log error to daily error log."""
-        import yaml
         
         today = utcnow().strftime("%Y-%m-%d")
         log_file = self.errors_dir / f"{today}-errors.md"
@@ -1210,6 +1213,8 @@ class SafeExecutor:
 # =============================================================================
 
 if __name__ == "__main__":
+    import sys
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     import shutil
     
     print("=" * 60)
@@ -1229,9 +1234,9 @@ if __name__ == "__main__":
     )
     executor.start()
 
-    print(f"\n✓ SafeExecutor initialized")
+    print("\n✓ SafeExecutor initialized")
     print(f"  Timeout: {executor.timeout}s")
-    print(f"  Max retries: 3")
+    print("  Max retries: 3")
     print(f"  Dashboard: {executor.dashboard.status_file}")
 
     # Test 1: Schema Validation
@@ -1334,7 +1339,7 @@ if __name__ == "__main__":
     print(f"Dashboard created: {executor.dashboard.status_file}")
     print("\nDashboard content preview:")
     print("-" * 40)
-    content = executor.dashboard.status_file.read_text()
+    content = executor.dashboard.status_file.read_text(encoding="utf-8")
     print(content[:1500])
     print("...")
     print("-" * 40)
